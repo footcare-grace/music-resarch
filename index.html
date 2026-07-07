@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ドット音楽社 - 3部署連携プロンプトツール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0d1321;        /* 画面全体の闇色（紺黒） */
+    --panel:#1b2a41;      /* ウィンドウ紺 */
+    --panel2:#16233a;
+    --green:#2e4a3a;      /* 深緑 */
+    --green2:#3e6b4f;
+    --frame:#e8e4d0;      /* 枠の生成り */
+    --gold:#f2b134;
+    --orange:#e06d2d;
+    --text:#e8e4d0;
+    --dim:#9aa88f;
+    --shadow:#070b13;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{font-size:16px;}
+  body{
+    background:var(--ink);
+    background-image:
+      repeating-linear-gradient(0deg, transparent 0 7px, rgba(255,255,255,.015) 7px 8px),
+      repeating-linear-gradient(90deg, transparent 0 7px, rgba(255,255,255,.015) 7px 8px);
+    color:var(--text);
+    font-family:"Press Start 2P","Courier New",monospace;
+    line-height:1.9;
+    padding:10px;
+    -webkit-font-smoothing:none;
+  }
+  svg{image-rendering:pixelated;shape-rendering:crispEdges;display:block;}
+
+  .wrap{max-width:860px;margin:0 auto;}
+
+  /* ===== RPGウィンドウ（二重線の縁取り） ===== */
+  .win{
+    background:var(--panel);
+    border:4px solid var(--frame);
+    box-shadow:
+      inset 0 0 0 3px var(--panel),
+      inset 0 0 0 5px var(--frame),
+      6px 6px 0 var(--shadow);
+  }
+
+  /* ===== ヘッダー ===== */
+  header.win{
+    display:flex;align-items:center;gap:14px;
+    padding:16px 18px;margin-bottom:14px;flex-wrap:wrap;
+  }
+  .boss{display:flex;align-items:center;gap:10px;}
+  .boss-label{
+    font-size:.55rem;background:var(--gold);color:var(--ink);
+    padding:5px 8px;border:3px solid var(--frame);white-space:nowrap;
+  }
+  h1{font-size:.8rem;letter-spacing:1px;}
+  .subtitle{font-size:.5rem;color:var(--dim);width:100%;}
+
+  /* ===== タブ ===== */
+  .tabs{display:flex;gap:8px;margin-bottom:0;}
+  .tab{
+    flex:1;cursor:pointer;font-family:inherit;
+    font-size:.55rem;color:var(--text);
+    background:var(--panel2);
+    border:4px solid var(--frame);border-bottom:none;
+    padding:12px 6px 10px;text-align:center;line-height:1.6;
+    position:relative;
+  }
+  .tab:hover{background:var(--green);}
+  .tab[aria-selected="true"]{
+    background:var(--green2);color:#fff;
+    box-shadow:inset 0 -4px 0 var(--gold);
+  }
+  .tab .check{
+    display:none;position:absolute;top:4px;right:6px;
+    color:var(--gold);font-size:.7rem;text-shadow:1px 1px 0 var(--ink);
+  }
+  .tab.done .check{display:block;animation:pop .3s steps(3);}
+  @keyframes pop{from{transform:scale(2);}to{transform:scale(1);}}
+  .tab:focus-visible{outline:3px dashed var(--gold);outline-offset:-6px;}
+
+  /* ===== 執務室 ===== */
+  .panelbox{border-top:4px solid var(--frame);}
+  .room{
+    position:relative;overflow:hidden;
+    padding:18px 16px 12px;
+    min-height:190px;
+    display:flex;flex-direction:column;align-items:center;gap:0;
+  }
+  /* 床タイル */
+  .room::after{
+    content:"";position:absolute;left:0;right:0;bottom:0;height:64px;
+    background:
+      repeating-linear-gradient(90deg, rgba(0,0,0,.25) 0 2px, transparent 2px 24px),
+      repeating-linear-gradient(0deg, rgba(0,0,0,.25) 0 2px, transparent 2px 24px);
+    pointer-events:none;
+  }
+  .room-research{background:linear-gradient(#20362c 0 55%, #2e4a3a 55%);}
+  .room-produce {background:linear-gradient(#241f36 0 55%, #37304f 55%);}
+  .room-market  {background:linear-gradient(#1b2a41 0 55%, #27405f 55%);}
+  .room-sign{
+    position:absolute;top:10px;left:12px;
+    font-size:.5rem;background:var(--ink);border:3px solid var(--frame);
+    padding:5px 8px;z-index:2;color:var(--gold);
+  }
+  .sprite{position:relative;z-index:1;margin-top:6px;}
+  .desk{
+    position:relative;z-index:1;width:220px;max-width:80%;height:34px;
+    background:#7a4a22;
+    border:3px solid var(--ink);
+    box-shadow:inset 0 8px 0 #9c6430, 0 6px 0 #4d2d12;
+    margin-top:-6px;
+  }
+  .desk .gear{position:absolute;top:-2px;left:10px;font-size:.55rem;color:var(--ink);}
+  .star{
+    position:absolute;z-index:2;top:26px;right:14%;
+    font-size:1rem;color:var(--gold);display:none;
+    text-shadow:0 0 0 var(--gold);
+    animation:twinkle 1s steps(2) infinite;
+  }
+  .room.done .star{display:block;}
+  @keyframes twinkle{50%{opacity:.25;transform:scale(.8);}}
+  @media (prefers-reduced-motion:reduce){
+    .star{animation:none;} .tab.done .check{animation:none;}
+  }
+
+  /* ===== 会話ウィンドウ ===== */
+  .dialog{
+    position:relative;z-index:2;width:100%;
+    background:var(--ink);
+    border:4px double var(--frame);
+    box-shadow:inset 0 0 0 2px var(--ink), 4px 4px 0 var(--shadow);
+    padding:12px 14px;margin-top:12px;
+    font-size:.55rem;min-height:64px;line-height:2;
+  }
+  .dialog .who{color:var(--gold);}
+  .dialog .cursor{display:inline-block;animation:blink 1s steps(2) infinite;}
+  @keyframes blink{50%{opacity:0;}}
+
+  /* ===== フォーム部 ===== */
+  .body{padding:18px 16px 22px;}
+  .step{
+    font-size:.5rem;color:var(--ink);background:var(--gold);
+    display:inline-block;padding:4px 8px;border:3px solid var(--frame);
+    margin-bottom:14px;
+  }
+  label{display:block;font-size:.55rem;margin:14px 0 6px;color:var(--gold);}
+  label small{color:var(--dim);font-size:.45rem;}
+  input[type=text], textarea{
+    width:100%;font-family:inherit;font-size:.6rem;line-height:1.8;
+    color:var(--text);background:var(--panel2);
+    border:3px solid var(--frame);padding:10px;
+  }
+  textarea{min-height:110px;resize:vertical;}
+  textarea.tall{min-height:150px;}
+  input:focus, textarea:focus, .btn:focus-visible{
+    outline:3px dashed var(--gold);outline-offset:2px;
+  }
+  .btn{
+    font-family:inherit;font-size:.6rem;cursor:pointer;
+    color:var(--ink);background:var(--gold);
+    border:3px solid var(--frame);
+    box-shadow:3px 3px 0 var(--shadow);
+    padding:12px 16px;margin-top:16px;
+  }
+  .btn:hover{background:var(--orange);color:#fff;}
+  .btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow);}
+  .btn.sub{background:var(--panel2);color:var(--text);}
+  .btn.sub:hover{background:var(--green2);}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  .hint{font-size:.45rem;color:var(--dim);margin-top:8px;line-height:2;}
+  .copied{font-size:.5rem;color:var(--gold);margin-left:4px;visibility:hidden;}
+  .copied.show{visibility:visible;}
+  .divider{
+    border:none;border-top:3px dashed var(--frame);opacity:.4;margin:24px 0 4px;
+  }
+
+  /* ===== 全業務完了オーバーレイ ===== */
+  .overlay{
+    position:fixed;inset:0;background:rgba(7,11,19,.85);
+    display:none;align-items:center;justify-content:center;z-index:50;padding:16px;
+  }
+  .overlay.show{display:flex;}
+  .overlay .win{max-width:420px;text-align:center;padding:28px 22px;}
+  .overlay h2{font-size:.8rem;color:var(--gold);margin:12px 0;}
+  .overlay p{font-size:.55rem;line-height:2;margin-bottom:16px;}
+  .stars{font-size:1.1rem;color:var(--gold);letter-spacing:8px;animation:twinkle 1s steps(2) infinite;}
+
+  footer{font-size:.45rem;color:var(--dim);text-align:center;margin:18px 0 8px;line-height:2;}
+
+  @media(max-width:560px){
+    body{padding:6px;}
+    h1{font-size:.65rem;}
+    .tab{font-size:.45rem;padding:10px 3px 8px;}
+    .dialog{font-size:.5rem;}
+    .desk{width:170px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="win">
+    <div class="boss">
+      <span id="bossIcon" aria-hidden="true"></span>
+      <span class="boss-label">プレイヤー：社長（あなた）</span>
+    </div>
+    <h1>ドット音楽社</h1>
+    <p class="subtitle">3部署をめぐってプロンプトを受け取り、Claudeで実行 → 結果を各部署に納品しよう。当ツールはAPIを呼びません。</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="部署">
+    <button class="tab" id="tab-research" role="tab" aria-selected="true" aria-controls="panel-research">
+      01 曲リサーチ部<span class="check" aria-hidden="true">★</span>
+    </button>
+    <button class="tab" id="tab-produce" role="tab" aria-selected="false" aria-controls="panel-produce">
+      02 楽曲制作部<span class="check" aria-hidden="true">★</span>
+    </button>
+    <button class="tab" id="tab-market" role="tab" aria-selected="false" aria-controls="panel-market">
+      03 マーケティング部<span class="check" aria-hidden="true">★</span>
+    </button>
+  </div>
+
+  <!-- ============ 01 曲リサーチ部 ============ -->
+  <section class="win panelbox" id="panel-research" role="tabpanel" aria-labelledby="tab-research">
+    <div class="room room-research" id="room-research">
+      <span class="room-sign">曲リサーチ部 執務室</span>
+      <span class="star" aria-hidden="true">★</span>
+      <div class="sprite" id="sprite-research" aria-hidden="true"></div>
+      <div class="desk"><span class="gear">🔎</span></div>
+      <div class="dialog"><span class="who">リサーチ担当：</span><span id="dlg-research"></span><span class="cursor">▼</span></div>
+    </div>
+    <div class="body">
+      <span class="step">STEP 1｜参考曲の情報を教えてください</span>
+
+      <label for="r-song">曲名（必須）</label>
+      <input type="text" id="r-song" placeholder="例：Night Drive">
+      <label for="r-artist">アーティスト名（必須）</label>
+      <input type="text" id="r-artist" placeholder="例：SAMPLE ARTIST">
+      <label for="r-listener">想定リスナー層 <small>（任意）</small></label>
+      <input type="text" id="r-listener" placeholder="例：20代前半・夜にチルしたい層">
+
+      <button class="btn" id="gen-research">▶ プロンプトを生成</button>
+
+      <label for="out-research">生成されたプロンプト（コピーしてClaudeに貼り付け）</label>
+      <textarea id="out-research" class="tall" readonly placeholder="ここに完成プロンプトが表示されます"></textarea>
+      <div class="row">
+        <button class="btn sub" id="copy-research">□ コピー</button>
+        <span class="copied" id="copied-research">コピーしました！</span>
+      </div>
+
+      <hr class="divider">
+      <label for="res-research">Claudeの結果を貼り付け <small>（貼ると自動で楽曲制作部へ引き継がれます）</small></label>
+      <textarea id="res-research" class="tall" placeholder="Claudeが返した分析結果をここにペースト"></textarea>
+      <p class="hint">※貼り付け後に内容を編集した場合も、そのまま次工程へ反映されます。</p>
+    </div>
+  </section>
+
+  <!-- ============ 02 楽曲制作部 ============ -->
+  <section class="win panelbox" id="panel-produce" role="tabpanel" aria-labelledby="tab-produce" hidden>
+    <div class="room room-produce" id="room-produce">
+      <span class="room-sign">楽曲制作部 執務室</span>
+      <span class="star" aria-hidden="true">★</span>
+      <div class="sprite" id="sprite-produce" aria-hidden="true"></div>
+      <div class="desk"><span class="gear">▦▦ ◉◉◉</span></div>
+      <div class="dialog"><span class="who">制作担当：</span><span id="dlg-produce"></span><span class="cursor">▼</span></div>
+    </div>
+    <div class="body">
+      <span class="step">STEP 2｜リサーチ結果をもとに制作指示書をつくる</span>
+
+      <label for="p-input">曲リサーチ部の分析結果 <small>（自動入力／編集可能）</small></label>
+      <textarea id="p-input" class="tall" placeholder="STEP 1 の結果貼り付け欄に入力すると、ここに自動で入ります"></textarea>
+
+      <button class="btn" id="gen-produce">▶ プロンプトを生成</button>
+
+      <label for="out-produce">生成されたプロンプト（コピーしてClaudeに貼り付け）</label>
+      <textarea id="out-produce" class="tall" readonly placeholder="ここに完成プロンプトが表示されます"></textarea>
+      <div class="row">
+        <button class="btn sub" id="copy-produce">□ コピー</button>
+        <span class="copied" id="copied-produce">コピーしました！</span>
+      </div>
+
+      <hr class="divider">
+      <label for="res-produce">Claudeの結果を貼り付け <small>（貼ると自動でマーケティング部へ引き継がれます）</small></label>
+      <textarea id="res-produce" class="tall" placeholder="Claudeが返した制作ガイドをここにペースト"></textarea>
+    </div>
+  </section>
+
+  <!-- ============ 03 マーケティング部 ============ -->
+  <section class="win panelbox" id="panel-market" role="tabpanel" aria-labelledby="tab-market" hidden>
+    <div class="room room-market" id="room-market">
+      <span class="room-sign">マーケティング部 執務室</span>
+      <span class="star" aria-hidden="true">★</span>
+      <div class="sprite" id="sprite-market" aria-hidden="true"></div>
+      <div class="desk"><span class="gear">📣 ▁▃▅▇</span></div>
+      <div class="dialog"><span class="who">マーケ担当：</span><span id="dlg-market"></span><span class="cursor">▼</span></div>
+    </div>
+    <div class="body">
+      <span class="step">STEP 3｜完成曲を世に届ける作戦を立てる</span>
+
+      <label for="m-input">楽曲制作部の結果 <small>（自動入力／編集可能）</small></label>
+      <textarea id="m-input" class="tall" placeholder="STEP 2 の結果貼り付け欄に入力すると、ここに自動で入ります"></textarea>
+      <label for="m-release">リリース予定時期 <small>（任意）</small></label>
+      <input type="text" id="m-release" placeholder="例：2026年10月上旬">
+      <label for="m-goal">目標 <small>（任意）</small></label>
+      <input type="text" id="m-goal" placeholder="例：3ヶ月でSpotify月間リスナー1,000人">
+
+      <button class="btn" id="gen-market">▶ プロンプトを生成</button>
+
+      <label for="out-market">生成されたプロンプト（コピーしてClaudeに貼り付け）</label>
+      <textarea id="out-market" class="tall" readonly placeholder="ここに完成プロンプトが表示されます"></textarea>
+      <div class="row">
+        <button class="btn sub" id="copy-market">□ コピー</button>
+        <span class="copied" id="copied-market">コピーしました！</span>
+      </div>
+
+      <hr class="divider">
+      <label for="res-market">Claudeの結果を貼り付け <small>（マーケ戦略の完成版として保管）</small></label>
+      <textarea id="res-market" class="tall" placeholder="Claudeが返したマーケティング戦略をここにペースト"></textarea>
+    </div>
+  </section>
+
+  <footer>© ドット音楽社｜このツールはプロンプトの組み立てと部署間のデータ受け渡しのみを行います（API・キー不要）</footer>
+</div>
+
+<!-- 全業務完了 -->
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="doneTitle">
+  <div class="win">
+    <div class="stars" aria-hidden="true">★ ★ ★</div>
+    <h2 id="doneTitle">本日の業務完了！</h2>
+    <p>3部署すべての納品が完了しました。<br>社長、おつかれさまでした。<br>また明日も良い一曲を。</p>
+    <button class="btn" id="closeOverlay">▶ 閉じる</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============ ドット絵スプライト ============ */
+  var PALETTE = {
+    h:"#233047", f:"#e9c197", E:"#141414", s:"#e9c197",
+    G:"#f2b134", W:"#f5f1e3", N:"#1b2a41", O:"#e06d2d",
+    R:"#3e6b4f", M:"#f2b134"
+  };
+  // B は部署ごとに差し替え
+  var SPRITES = {
+    research: { body:"#3e6b4f", map:[ // 虫眼鏡を掲げる
+      "................",
+      ".....hhhhhh.....",
+      "....hhhhhhhh....",
+      "....hffffffh.GG.",
+      "....hfEffEfhGWWG",
+      "....hffffffhGWWG",
+      ".....ffffff..GG.",
+      "....BBBBBBBB.G..",
+      "...BBBBBBBBBsG..",
+      "...sBBBBBBBBs...",
+      "...sBBBBBBBB....",
+      "....BBBBBBBB....",
+      "................"
+    ]},
+    produce: { body:"#e06d2d", map:[ // ヘッドホン装着
+      ".....GGGGGG.....",
+      "....GhhhhhhG....",
+      "...GGhhhhhhGG...",
+      "...GGffffffGG...",
+      "....hfEffEfh....",
+      "....hffffffh....",
+      ".....ffffff.....",
+      "....BBBBBBBB....",
+      "...BBBBBBBBBB...",
+      "...sBBBBBBBBs...",
+      "...sBBBBBBBBs...",
+      "....BBBBBBBB....",
+      "................"
+    ]},
+    market: { body:"#f2b134", map:[ // 拡声器を構える
+      "................",
+      ".....hhhhhh.....",
+      "....hhhhhhhh....",
+      "....hffffffh...W",
+      "....hfEffEfh..WW",
+      "....hffffffh.WWW",
+      ".....ffffffsOOOW",
+      "....BBBBBBBB.WWW",
+      "...BBBBBBBBB..WW",
+      "...sBBBBBBBB...W",
+      "...sBBBBBBBB....",
+      "....BBBBBBBB....",
+      "................"
+    ]},
+    boss: { body:"#1b2a41", map:[ // 社長（王冠つき）
+      "...G.GG.G...",
+      "...GGGGGG...",
+      "...hhhhhh...",
+      "...ffffff...",
+      "...fEffEf...",
+      "...ffffff...",
+      "..NNNWWNNN..",
+      "..NNNGGNNN..",
+      "..NNNGGNNN..",
+      "..NNNNNNNN.."
+    ]}
+  };
+
+  function renderSprite(def, scale){
+    var map = def.map, w = map[0].length, h = map.length;
+    var rects = "";
+    for(var y=0; y<h; y++){
+      for(var x=0; x<w; x++){
+        var ch = map[y][x];
+        if(ch === ".") continue;
+        var col = (ch === "B") ? def.body : PALETTE[ch];
+        if(!col) continue;
+        rects += '<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+col+'"/>';
+      }
+    }
+    return '<svg viewBox="0 0 '+w+' '+h+'" width="'+(w*scale)+'" height="'+(h*scale)+'" role="img" aria-hidden="true">'+rects+'</svg>';
+  }
+
+  document.getElementById("sprite-research").innerHTML = renderSprite(SPRITES.research, 6);
+  document.getElementById("sprite-produce").innerHTML  = renderSprite(SPRITES.produce, 6);
+  document.getElementById("sprite-market").innerHTML   = renderSprite(SPRITES.market, 6);
+  document.getElementById("bossIcon").innerHTML        = renderSprite(SPRITES.boss, 3);
+
+  /* ============ 会話ウィンドウ（タイプライター） ============ */
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var typingTimers = {};
+  function say(deptId, text){
+    var el = document.getElementById("dlg-" + deptId);
+    if(!el) return;
+    if(typingTimers[deptId]) clearInterval(typingTimers[deptId]);
+    if(reduceMotion){ el.textContent = text; return; }
+    el.textContent = "";
+    var i = 0;
+    typingTimers[deptId] = setInterval(function(){
+      el.textContent = text.slice(0, ++i);
+      if(i >= text.length) clearInterval(typingTimers[deptId]);
+    }, 28);
+  }
+
+  /* ============ タブ切り替え ============ */
+  var depts = ["research","produce","market"];
+  var greeted = {};
+  var GREETINGS = {
+    research:"ようこそ社長！ 参考にしたい曲を教えてください。手法だけをきっちり分析します。",
+    produce:"制作部です！ リサーチ結果を渡してもらえれば、初心者向けの制作指示書プロンプトを組みます。",
+    market:"マーケ部です！ 完成した曲、最高の届け方を一緒に考えましょう。"
+  };
+  function switchTab(id){
+    depts.forEach(function(d){
+      var sel = (d === id);
+      document.getElementById("tab-"+d).setAttribute("aria-selected", sel ? "true" : "false");
+      document.getElementById("panel-"+d).hidden = !sel;
+    });
+    if(!greeted[id]){ greeted[id] = true; say(id, GREETINGS[id]); }
+  }
+  depts.forEach(function(d){
+    document.getElementById("tab-"+d).addEventListener("click", function(){ switchTab(d); });
+  });
+  switchTab("research");
+
+  /* ============ プロンプト生成 ============ */
+  function v(id){ return document.getElementById(id).value.trim(); }
+
+  function buildResearch(){
+    var song = v("r-song"), artist = v("r-artist"), listener = v("r-listener");
+    if(!song || !artist){
+      say("research","むむ、曲名とアーティスト名の両方が必要です！");
+      return null;
+    }
+    var lines = [];
+    lines.push("あなたはプロの音楽リサーチャーです。以下の楽曲について、制作の参考にするための分析をお願いします。");
+    lines.push("");
+    lines.push("【対象曲】");
+    lines.push("・曲名：" + song);
+    lines.push("・アーティスト名：" + artist);
+    if(listener) lines.push("・想定リスナー層：" + listener);
+    lines.push("");
+    lines.push("【調査してほしい項目】");
+    lines.push("1. ジャンル：この曲が属するジャンル／サブジャンルと、その特徴");
+    lines.push("2. 曲の構成：コード進行の傾向や転調の特徴（イントロ〜アウトロの展開の作り方を含む）");
+    lines.push("3. 音の種類：使われているドラムセットの傾向、メロディを担う楽器、シンセの音色タイプ");
+    lines.push("4. 音の空間処理：コンプレッサーのスレッショルド感、ゴーストノートの使い方、リバーブ等の空間系処理の傾向");
+    lines.push("");
+    lines.push("【重要：著作権上の制約】");
+    lines.push("・分析してよいのは、構成・コード進行・音作りなどの「手法」のみです。");
+    lines.push("・歌詞やメロディそのもの（旋律の具体的な音列・歌詞の文言）の転載・再現・模倣は行わないでください。");
+    lines.push("");
+    lines.push("初心者にも分かる言葉で、項目ごとに整理して出力してください。");
+    return lines.join("\n");
+  }
+
+  function buildProduce(){
+    var research = v("p-input");
+    if(!research){
+      say("produce","リサーチ結果がまだ空です。STEP 1 を先に済ませるか、直接貼り付けてください。");
+      return null;
+    }
+    var lines = [];
+    lines.push("あなたはプロの音楽プロデューサー兼DTM講師です。以下のリサーチ結果をもとに、私が実際に曲を作るための具体的な制作ガイドを作ってください。");
+    lines.push("");
+    lines.push("【前提】");
+    lines.push("・私はDTM初心者です。専門用語には簡単な説明を添えてください。");
+    lines.push("・使用機材／ソフト：Cubase、Machine MK3、FabFilter（Pro-Q、Pro-C）、FL Studio");
+    lines.push("");
+    lines.push("【曲リサーチ部の分析結果】");
+    lines.push(research);
+    lines.push("");
+    lines.push("【出力してほしい内容】");
+    lines.push("1. Machine MK3のパッド配置（どのパッドにどの音を割り当てるか）");
+    lines.push("2. キックの拍位置とゴーストノートの入れ方（小節単位で具体的に）");
+    lines.push("3. FabFilter Pro-Cの設定目安（スレッショルド／レシオ／アタック／リリースの数値目安）");
+    lines.push("4. FabFilter Pro-QのEQ設定（対象帯域とブースト/カットのdB目安）");
+    lines.push("5. Cubaseでのコード進行・転調の打ち込み方（手順ベースで）");
+    lines.push("6. FL Studioでの音色選定（どの系統の音色を選ぶべきか）");
+    lines.push("");
+    lines.push("【あわせてお願いしたいこと】");
+    lines.push("・現在の音楽トレンドを踏まえたエッセンスを1〜2点、上記の設定に反映してください。");
+    lines.push("・この曲の想定リスナー像（ペルソナ）を提案し、そのペルソナに合わせた音作りの調整案も示してください。");
+    lines.push("");
+    lines.push("【重要：著作権上の制約】");
+    lines.push("・参考曲の歌詞やメロディそのものの模倣は禁止です。あくまで手法・音作りのレベルで参考にしてください。");
+    return lines.join("\n");
+  }
+
+  function buildMarket(){
+    var produce = v("m-input");
+    if(!produce){
+      say("market","制作部の結果がまだ空です。STEP 2 を先に済ませるか、直接貼り付けてください。");
+      return null;
+    }
+    var release = v("m-release"), goal = v("m-goal");
+    var lines = [];
+    lines.push("あなたはインディー音楽に強いマーケティングストラテジストです。以下の楽曲情報をもとに、リリース〜収益化までのマーケティング戦略を立ててください。");
+    lines.push("");
+    lines.push("【楽曲制作部の結果（曲の内容・方向性）】");
+    lines.push(produce);
+    lines.push("");
+    if(release || goal){
+      lines.push("【条件】");
+      if(release) lines.push("・リリース予定時期：" + release);
+      if(goal)    lines.push("・目標：" + goal);
+      lines.push("");
+    }
+    lines.push("【網羅してほしい観点】");
+    lines.push("1. SNS戦略：Instagram / TikTok / X / YouTube Shorts などの使い分けと投稿企画");
+    lines.push("2. 音楽配信プラットフォーム：Spotify / Apple Music / YouTube Music などでの露出施策（プレイリスト対策等）");
+    lines.push("3. その他の収益化手段：広告出稿、コラボ、ファンコミュニティ、ライセンス提供、投げ銭系配信 など");
+    lines.push("");
+    lines.push("【出力形式】");
+    lines.push("・各施策ごとに「狙い」「具体的アクション」「実行タイミング」をセットで示してください。");
+    lines.push("・最後に、優先順位付きのロードマップ（何から着手すべきか）をまとめてください。");
+    return lines.join("\n");
+  }
+
+  var BUILDERS = { research: buildResearch, produce: buildProduce, market: buildMarket };
+  var GEN_LINES = {
+    research:"プロンプトができました！ コピーしてClaudeに渡してください。",
+    produce:"制作指示書プロンプト、完成です！ Claudeに渡してください。",
+    market:"マーケ戦略プロンプト、完成！ Claudeに渡して作戦を練りましょう。"
+  };
+
+  depts.forEach(function(d){
+    document.getElementById("gen-"+d).addEventListener("click", function(){
+      var text = BUILDERS[d]();
+      if(text == null) return;
+      document.getElementById("out-"+d).value = text;
+      say(d, GEN_LINES[d]);
+    });
+
+    /* コピー */
+    document.getElementById("copy-"+d).addEventListener("click", function(){
+      var ta = document.getElementById("out-"+d);
+      if(!ta.value){ say(d,"まだプロンプトが空です。先に「プロンプトを生成」を押してください。"); return; }
+      function done(){
+        var c = document.getElementById("copied-"+d);
+        c.classList.add("show");
+        setTimeout(function(){ c.classList.remove("show"); }, 2000);
+        say(d,"コピーしました！ Claudeのチャットに貼り付けて実行してください。");
+      }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(ta.value).then(done, function(){ fallbackCopy(ta); done(); });
+      }else{
+        fallbackCopy(ta); done();
+      }
+    });
+  });
+
+  function fallbackCopy(ta){
+    ta.removeAttribute("readonly");
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    try{ document.execCommand("copy"); }catch(e){}
+    ta.setAttribute("readonly","");
+    window.getSelection && window.getSelection().removeAllRanges();
+  }
+
+  /* ============ 結果貼り付け → 次工程へ引き継ぎ＆完了判定 ============ */
+  var NEXT_INPUT = { research:"p-input", produce:"m-input", market:null };
+  var DONE_LINES = {
+    research:"納品確認！ 分析結果を楽曲制作部へ回しておきました。",
+    produce:"納品確認！ 制作ガイドをマーケティング部へ回しておきました。",
+    market:"納品確認！ これで全部署の業務が揃いましたよ、社長！"
+  };
+  var doneState = { research:false, produce:false, market:false };
+  var celebrated = false;
+
+  depts.forEach(function(d){
+    document.getElementById("res-"+d).addEventListener("input", function(){
+      var val = this.value;
+      /* 次タブへ自動引き継ぎ */
+      if(NEXT_INPUT[d]) document.getElementById(NEXT_INPUT[d]).value = val;
+
+      var isDone = val.trim().length > 0;
+      if(isDone !== doneState[d]){
+        doneState[d] = isDone;
+        document.getElementById("tab-"+d).classList.toggle("done", isDone);
+        document.getElementById("room-"+d).classList.toggle("done", isDone);
+        if(isDone){
+          say(d, DONE_LINES[d]);
+          checkAllDone();
+        }
+      }
+    });
+  });
+
+  function checkAllDone(){
+    if(celebrated) return;
+    if(doneState.research && doneState.produce && doneState.market){
+      celebrated = true;
+      setTimeout(function(){
+        document.getElementById("overlay").classList.add("show");
+      }, 400);
+    }
+  }
+  document.getElementById("closeOverlay").addEventListener("click", function(){
+    document.getElementById("overlay").classList.remove("show");
+  });
+})();
+</script>
+</body>
+</html>
