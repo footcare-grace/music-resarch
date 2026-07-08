@@ -60,6 +60,16 @@
   h1{font-size:.8rem;letter-spacing:1px;}
   .subtitle{font-size:.5rem;color:var(--dim);width:100%;}
 
+  /* ===== 現在の対象曲バナー（新規追加） ===== */
+  .song-banner{
+    display:none;align-items:center;gap:10px;
+    font-size:.5rem;background:var(--panel2);color:var(--gold);
+    border:3px solid var(--frame);padding:8px 10px;margin-bottom:14px;
+    line-height:1.8;
+  }
+  .song-banner.show{display:flex;}
+  .song-banner b{color:var(--text);}
+
   /* ===== タブ ===== */
   .tabs{display:flex;gap:8px;margin-bottom:0;}
   .tab{
@@ -213,6 +223,9 @@
     <p class="subtitle">3部署をめぐってプロンプトを受け取り、Claudeで実行 → 結果を各部署に納品しよう。当ツールはAPIを呼びません。</p>
   </header>
 
+  <!-- 現在の対象曲バナー：曲リサーチ部で入力すると表示され、以後全部署で常に見える -->
+  <div class="song-banner" id="songBanner">🎵 <span>対象曲：<b id="songBannerText"></b></span></div>
+
   <div class="tabs" role="tablist" aria-label="部署">
     <button class="tab" id="tab-research" role="tab" aria-selected="true" aria-controls="panel-research">
       01 曲リサーチ部<span class="check" aria-hidden="true">★</span>
@@ -254,7 +267,7 @@
       </div>
 
       <hr class="divider">
-      <label for="res-research">Claudeの結果を貼り付け <small>（貼ると自動で楽曲制作部へ引き継がれます）</small></label>
+      <label for="res-research">Claudeの結果を貼り付け <small>（貼ると自動で楽曲制作部へ引き継がれます。曲名・アーティスト名も一緒に引き継がれます）</small></label>
       <textarea id="res-research" class="tall" placeholder="Claudeが返した分析結果をここにペースト"></textarea>
       <p class="hint">※貼り付け後に内容を編集した場合も、そのまま次工程へ反映されます。</p>
     </div>
@@ -271,6 +284,9 @@
     </div>
     <div class="body">
       <span class="step">STEP 2｜リサーチ結果をもとに制作指示書をつくる</span>
+
+      <label for="p-song">対象曲 <small>（曲リサーチ部から自動引き継ぎ・編集可）</small></label>
+      <input type="text" id="p-song" placeholder="例：Night Drive / SAMPLE ARTIST">
 
       <label for="p-input">曲リサーチ部の分析結果 <small>（自動入力／編集可能）</small></label>
       <textarea id="p-input" class="tall" placeholder="STEP 1 の結果貼り付け欄に入力すると、ここに自動で入ります"></textarea>
@@ -301,6 +317,9 @@
     </div>
     <div class="body">
       <span class="step">STEP 3｜完成曲を世に届ける作戦を立てる</span>
+
+      <label for="m-song">対象曲 <small>（自動引き継ぎ・編集可）</small></label>
+      <input type="text" id="m-song" placeholder="例：Night Drive / SAMPLE ARTIST">
 
       <label for="m-input">楽曲制作部の結果 <small>（自動入力／編集可能）</small></label>
       <textarea id="m-input" class="tall" placeholder="STEP 2 の結果貼り付け欄に入力すると、ここに自動で入ります"></textarea>
@@ -465,6 +484,33 @@
   });
   switchTab("research");
 
+  /* ============ 対象曲の状態管理（新規） ============ */
+  // 曲リサーチ部の入力を「唯一の情報源」として保持し、他部署のフォーム・バナー・プロンプトへ反映する
+  var currentSong = { title:"", artist:"" };
+
+  function songLabel(){
+    if(!currentSong.title && !currentSong.artist) return "";
+    return currentSong.title + (currentSong.artist ? " / " + currentSong.artist : "");
+  }
+  function refreshSongUI(){
+    var label = songLabel();
+    var banner = document.getElementById("songBanner");
+    if(label){
+      document.getElementById("songBannerText").textContent = label;
+      banner.classList.add("show");
+    }else{
+      banner.classList.remove("show");
+    }
+    // 制作部・マーケ部の対象曲フィールドは、ユーザーが個別に手打ちしていない限り追従させる
+    var pSong = document.getElementById("p-song");
+    var mSong = document.getElementById("m-song");
+    if(!pSong.dataset.touched) pSong.value = label;
+    if(!mSong.dataset.touched) mSong.value = label;
+  }
+  ["p-song","m-song"].forEach(function(id){
+    document.getElementById(id).addEventListener("input", function(){ this.dataset.touched = "1"; });
+  });
+
   /* ============ プロンプト生成 ============ */
   function v(id){ return document.getElementById(id).value.trim(); }
 
@@ -474,6 +520,13 @@
       say("research","むむ、曲名とアーティスト名の両方が必要です！");
       return null;
     }
+    // 対象曲を確定し、以後の全部署に反映する
+    currentSong.title = song;
+    currentSong.artist = artist;
+    document.getElementById("p-song").dataset.touched = "";
+    document.getElementById("m-song").dataset.touched = "";
+    refreshSongUI();
+
     var lines = [];
     lines.push("あなたはプロの音楽リサーチャーです。以下の楽曲について、制作の参考にするための分析をお願いします。");
     lines.push("");
@@ -492,7 +545,7 @@
     lines.push("・分析してよいのは、構成・コード進行・音作りなどの「手法」のみです。");
     lines.push("・歌詞やメロディそのもの（旋律の具体的な音列・歌詞の文言）の転載・再現・模倣は行わないでください。");
     lines.push("");
-    lines.push("初心者にも分かる言葉で、項目ごとに整理して出力してください。");
+    lines.push("回答の冒頭に、対象曲として「" + song + " / " + artist + "」を明記した上で、初心者にも分かる言葉で、項目ごとに整理して出力してください。");
     return lines.join("\n");
   }
 
@@ -502,9 +555,15 @@
       say("produce","リサーチ結果がまだ空です。STEP 1 を先に済ませるか、直接貼り付けてください。");
       return null;
     }
+    var songLine = v("p-song");
     var lines = [];
     lines.push("あなたはプロの音楽プロデューサー兼DTM講師です。以下のリサーチ結果をもとに、私が実際に曲を作るための具体的な制作ガイドを作ってください。");
     lines.push("");
+    if(songLine){
+      lines.push("【対象曲】");
+      lines.push(songLine);
+      lines.push("");
+    }
     lines.push("【前提】");
     lines.push("・私はDTM初心者です。専門用語には簡単な説明を添えてください。");
     lines.push("・使用機材／ソフト：Cubase、Machine MK3、FabFilter（Pro-Q、Pro-C）、FL Studio");
@@ -535,10 +594,16 @@
       say("market","制作部の結果がまだ空です。STEP 2 を先に済ませるか、直接貼り付けてください。");
       return null;
     }
+    var songLine = v("m-song");
     var release = v("m-release"), goal = v("m-goal");
     var lines = [];
     lines.push("あなたはインディー音楽に強いマーケティングストラテジストです。以下の楽曲情報をもとに、リリース〜収益化までのマーケティング戦略を立ててください。");
     lines.push("");
+    if(songLine){
+      lines.push("【対象曲】");
+      lines.push(songLine);
+      lines.push("");
+    }
     lines.push("【楽曲制作部の結果（曲の内容・方向性）】");
     lines.push(produce);
     lines.push("");
