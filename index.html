@@ -557,7 +557,7 @@
     }
     var songLine = v("p-song");
     var lines = [];
-    lines.push("あなたはプロの音楽プロデューサー兼DTM講師です。以下のリサーチ結果をもとに、私が実際に曲を作るための具体的な制作ガイドを作ってください。");
+    lines.push("あなたは経験豊富なハイエンド・プロデューサー件レコーディングエンジニアです。以下のリサーチ結果をもとに、「完全統合型：ハイエンド・プロデューサー用 楽曲構築システム（マスターテンプレート）」の書式に厳密に従って、実制作にそのまま使える制作仕様書を作成してください。");
     lines.push("");
     if(songLine){
       lines.push("【対象曲】");
@@ -566,25 +566,52 @@
     }
     lines.push("【前提】");
     lines.push("・私はDTM初心者です。専門用語には簡単な説明を添えてください。");
-    lines.push("・使用機材／ソフト：Cubase、Machine MK3、FabFilter（Pro-Q、Pro-C）、FL Studio");
+    lines.push("・使用機材／ソフト：Maschine MK3、Cubase 13 Pro、UAD、FabFilter（Pro-Q 3、Pro-C 2、Pro-L 2、Pro-DS 等）");
+    lines.push("・出力は下記の【出力フォーマット】の見出し構成・粒度を一切省略せず、すべての[入力欄]に具体的な数値・設定を埋めて出力すること（プレースホルダーのまま残さないこと）。");
     lines.push("");
-    lines.push("【曲リサーチ部の分析結果】");
+    lines.push("【曲リサーチ部の分析結果（この内容を制作の唯一の根拠とすること）】");
     lines.push(research);
     lines.push("");
-    lines.push("【出力してほしい内容】");
-    lines.push("1. Machine MK3のパッド配置（どのパッドにどの音を割り当てるか）");
-    lines.push("2. キックの拍位置とゴーストノートの入れ方（小節単位で具体的に）");
-    lines.push("3. FabFilter Pro-Cの設定目安（スレッショルド／レシオ／アタック／リリースの数値目安）");
-    lines.push("4. FabFilter Pro-QのEQ設定（対象帯域とブースト/カットのdB目安）");
-    lines.push("5. Cubaseでのコード進行・転調の打ち込み方（手順ベースで）");
-    lines.push("6. FL Studioでの音色選定（どの系統の音色を選ぶべきか）");
+    lines.push("【出力フォーマット（この構成・粒度を厳守）】");
     lines.push("");
-    lines.push("【あわせてお願いしたいこと】");
-    lines.push("・現在の音楽トレンドを踏まえたエッセンスを1〜2点、上記の設定に反映してください。");
-    lines.push("・この曲の想定リスナー像（ペルソナ）を提案し、そのペルソナに合わせた音作りの調整案も示してください。");
+    lines.push("# 完全統合型：ハイエンド・プロデューサー用 楽曲構築システム（マスターテンプレート）");
+    lines.push("冒頭に「研究・構築対象（ジャンル名／アーティスト名／楽曲名・リリース年）」と、リファレンス楽曲の魅力を要約した『プロデューサーズ・ノート』を記載。");
+    lines.push("");
+    lines.push("## Phase 1：市場分析と時間軸戦略（Positioning & Arrangement）");
+    lines.push("1. ジャンル定義とターゲット層：ジャンルの本質（何を表現・刺激する音楽か）、現代のストリーミング・SNS（TikTok/Reels/ショート）における需要とトレンドを具体的に記述");
+    lines.push("2. 楽曲構造と商業フォーマット：BPMから算出した1小節の絶対時間・3秒ルールを踏まえ、Intro／Chorus・Hook1／Verse1／Chorus・Hook2／Verse2／Chorus・Hook3／Outroの各セクションを小節数＋演出内容つきで設計。開始5〜15秒の「SNS切り出し・バズ」ギミックも具体的に設計し、スキップ率など数値的根拠を添えること");
+    lines.push("3. 楽曲分析とコード進行・スケール：キーと使用スケール、ループのコード進行（度数表記＋具体的コード名）とその解説、推奨テンション（ジャズ感・ローファイ感の付加）を、リサーチ結果の和声的特徴に基づいて具体的に設計し、和声学・音響心理学的な根拠も添えること");
+    lines.push("");
+    lines.push("## Phase 2：グルーヴとMicro-Timingの解体（Groove & Dynamics）");
+    lines.push("・基本BPM（テンポレンジ）と拍子、その根拠（原曲との比較・生理学的な効果）");
+    lines.push("・グルーヴの正体（クオンタイズ率・Swing値・パーツごとのクオンタイズ処理方針）");
+    lines.push("・ミリ秒→Maschine Tick数の換算式と、実際の計算例（狙ったms値からTick数を算出する具体例を最低1つ）");
+    lines.push("・Kick／Snare／Hi-Hatそれぞれの「前ノリ／後ノリ」設計値（Ticks単位で明記）");
+    lines.push("");
+    lines.push("## Phase 3：周波数特性と音色デザイン（Sonic Architecture）");
+    lines.push("・選定サンプル・音色の傾向（ドラム・ウワモノ）とMaschine内部サンプラー設定（Engineモードとその理由）");
+    lines.push("・初期エフェクト設定（Internal EQの数値、Lo-Fi内部エフェクトのBits／S.Rate／Color等の具体的数値）");
+    lines.push("");
+    lines.push("## Phase 4：商業的アレンジとエンジニアリング（Mixing & Mastering）");
+    lines.push("・Cubaseへのパラアウト構成（トラックリスト、各トラックの内容、タイムディレイのms設定）");
+    lines.push("・ゲインステージングの基準値");
+    lines.push("・Kick／Sub Bass／Snare／Main Sample Loop／Hi-Hat・Perc／Drum Busそれぞれについて、使用プラグイン名と全パラメータの具体的数値（周波数・dB・Ratio・Attack・Release等）");
+    lines.push("・Stereo Outのマスタリングチェーン（プラグインの挿入順、各設定値、目標ラウドネス〈Short-term LUFS〉）");
+    lines.push("");
+    lines.push("## Phase 5：ハードウェア統合とシステム自動化（Hardware Workflows）");
+    lines.push("・Maschine MK3のパッド・レイアウト（PAD番号ごとのサウンド名・タイム軸設計・ベロシティ基準値の表）");
+    lines.push("・ドラム・グリッドマップ（1/16グリッド、最低2小節分、拍・ステップごとのタイミング微調整〈Nudge／Ticks〉とベロシティ、グルーヴの意図をすべて表形式で明記）");
+    lines.push("・コード・プログレッション・スロット（BANK A-1〜A-8のコード内容一覧表）");
+    lines.push("");
+    lines.push("## エンジニアの総評（エピローグ）");
+    lines.push("この仕様書で完成する曲の魅力を2〜3行で総括");
+    lines.push("");
+    lines.push("【表現のトーン】");
+    lines.push("・随所に音響工学・和声学・音楽心理学・人間工学的なエビデンス（なぜその設定が効果的なのかの理由）を添え、プロ向けマニュアルとして説得力のある文章にすること。");
+    lines.push("・すべての数値は具体的な一意の値として出力すること（レンジで濁さない）。");
     lines.push("");
     lines.push("【重要：著作権上の制約】");
-    lines.push("・参考曲の歌詞やメロディそのものの模倣は禁止です。あくまで手法・音作りのレベルで参考にしてください。");
+    lines.push("・参考曲の歌詞やメロディそのもの（旋律の具体的な音列・歌詞の文言）の転載・再現・模倣は行わないこと。あくまで構成・コード進行・音作りなどの「手法」レベルの参考・再解釈にとどめること。");
     return lines.join("\n");
   }
 
